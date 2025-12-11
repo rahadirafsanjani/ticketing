@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Notification Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        .input-group {
+            margin: 20px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .disconnect-btn {
+            background-color: #f44336;
+        }
+        .disconnect-btn:hover {
+            background-color: #da190b;
+        }
+        .status {
+            padding: 10px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .status.connected {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        #notifications {
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .notification {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid;
+        }
+        .notification.info {
+            background-color: #d1ecf1;
+            border-color: #17a2b8;
+        }
+        .notification.success {
+            background-color: #d4edda;
+            border-color: #28a745;
+        }
+        .notification.warning {
+            background-color: #fff3cd;
+            border-color: #ffc107;
+        }
+        .notification.error {
+            background-color: #f8d7da;
+            border-color: #dc3545;
+        }
+        .notification-time {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔔 WebSocket Notification Tester</h1>
+        
+        <div class="input-group">
+            <label for="userId">User ID (UUID):</label>
+            <input type="text" id="userId" placeholder="e.g., 550e8400-e29b-41d4-a716-446655440000">
+        </div>
+
+        <div class="input-group">
+            <label for="wsUrl">WebSocket URL:</label>
+            <input type="text" id="wsUrl" value="ws://localhost:3000/ws">
+        </div>
+
+        <div>
+            <button id="connectBtn" onclick="connect()">Connect</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled class="disconnect-btn">Disconnect</button>
+        </div>
+
+        <div id="status" class="status disconnected">
+            Status: Disconnected
+        </div>
+
+        <h2>Received Notifications</h2>
+        <div id="notifications">
+            <p style="color: #999;">No notifications yet. Connect to start receiving.</p>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const statusDiv = document.getElementById('status');
+        const notificationsDiv = document.getElementById('notifications');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const userIdInput = document.getElementById('userId');
+        const wsUrlInput = document.getElementById('wsUrl');
+
+        function connect() {
+            const userId = userIdInput.value.trim();
+            const wsUrl = wsUrlInput.value.trim();
+
+            if (!userId) {
+                alert('Please enter a User ID');
+                return;
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                alert('Already connected');
+                return;
+            }
+
+            try {
+                ws = new WebSocket(`${wsUrl}?userId=${userId}`);
+
+                ws.onopen = () => {
+                    console.log('WebSocket connected');
+                    updateStatus('Connected', true);
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                };
+
+                ws.onmessage = (event) => {
+                    console.log('Message received:', event.data);
+                    try {
+                        const notification = JSON.parse(event.data);
+                        displayNotification(notification);
+                    } catch (e) {
+                        console.error('Failed to parse notification:', e);
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    updateStatus('Error occurred', false);
+                };
+
+                ws.onclose = () => {
+                    console.log('WebSocket disconnected');
+                    updateStatus('Disconnected', false);
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                };
+            } catch (e) {
+                alert('Failed to connect: ' + e.message);
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function updateStatus(message, isConnected) {
+            statusDiv.textContent = `Status: ${message}`;
+            statusDiv.className = `status ${isConnected ? 'connected' : 'disconnected'}`;
+        }
+
+        function displayNotification(notification) {
+            if (notificationsDiv.querySelector('p')) {
+                notificationsDiv.innerHTML = '';
+            }
+
+            const notifDiv = document.createElement('div');
+            notifDiv.className = `notification ${notification.type || 'info'}`;
+            
+            const now = new Date();
+            notifDiv.innerHTML = `
+                <strong>${notification.title || 'Notification'}</strong>
+                <p>${notification.message || JSON.stringify(notification)}</p>
+                <div class="notification-time">Received at: ${now.toLocaleTimeString()}</div>
+            `;
+
+            notificationsDiv.insertBefore(notifDiv, notificationsDiv.firstChild);
+        }
+
+        // Generate a random UUID for testing
+        window.onload = () => {
+            if (!userIdInput.value) {
+                userIdInput.value = generateUUID();
+            }
+        };
+
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+    </script>
+</body>
+</html>

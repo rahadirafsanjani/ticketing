@@ -1,0 +1,15 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Go Ticketing DB",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "go_ticketing",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "PassFile": "/tmp/pgpass",
+      "SavePassword": true
+    }
+  }
+}
